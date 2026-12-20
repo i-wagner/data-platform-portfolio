@@ -1,0 +1,156 @@
+models:
+  - name: base_survey_platform_folders
+    description: "{{ doc('folders') }}"
+    columns:
+      - name: folder_id
+        description: >
+          Primary key.
+        data_tests:
+          - not_null
+          - unique
+      - name: folder_name
+        description: "{{ doc('folders_name') }}"
+
+  - name: base_survey_platform_permissions
+    description: "{{ doc('permissions') }}"
+    columns:
+      - name: permission_id
+        description: >
+          Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: resource_id
+        description: "{{ doc('permissions_resource_id') }}"
+      - name: resource_type
+        description: "{{ doc('permissions_resource_type') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['folder']
+      - name: grantee_type
+        description: "{{ doc('permissions_grantee_type') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['role', 'user']
+      - name: grantee_id
+        description:  "{{ doc('permissions_grantee_id') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('base_survey_platform_users')
+                field: user_id
+              config:
+                where: "grantee_type = 'user'"
+          - relationships:
+              arguments:
+                to: ref('base_survey_platform_roles')
+                field: role_id
+              config:
+                where: "grantee_type = 'role'"
+
+  - name: base_survey_platform_roles
+    description: "{{ doc('roles') }}"
+    columns:
+      - name: role_id
+        description: >
+          Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: role_name
+        description: "{{ doc('roles_name') }}"
+
+  - name: base_survey_platform_surveys
+    description: "{{ doc('surveys') }}"
+    columns:
+      - name: survey_id
+        description: >
+          Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: folder_id
+        description: "{{ doc('surveys_folder_id') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('base_survey_platform_folders')
+                field: folder_id
+      - name: survey_name
+        description: "{{ doc('surveys_name') }}"
+
+  - name: base_survey_platform_user_roles
+    description: >
+      Table of application users and the roles that are assigned to them.
+
+      Grain is: one row per user/role assignment.
+    columns:
+      - name: user_role_id
+        description: Surrogate key.
+        data_tests:
+          - not_null
+          - unique
+      - name: user_id
+        description: "{{ doc('user_roles_user_id') }}"
+      - name: role_id
+        description: "{{ doc('user_roles_role_id') }}"
+
+  - name: base_survey_platform_users
+    description: "{{ doc('users') }}"
+    columns:
+      - name: user_id
+        description: >
+          Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: user_email
+        description: "{{ doc('users_email') }}"
+      - name: user_status
+        description: "{{ doc('users_status') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['active', 'inactive']
+
+  - name: base_survey_platform_answers
+    description: "{{ doc('answers') }}"
+    columns:
+      - name: answer_id
+        description: "{{ doc('answers_id') }}"
+        data_tests:
+          # Deliberately skipping the `unique` test here:
+          # it is very expensive and redundant, since uniqueness is already
+          # enforced by a unique index, delcared in the model config.
+          #
+          # Note that duplicates will fail at write time rather than being
+          # caught by the test.
+          - not_null
+      - name: result_id
+        description: "{{ doc('answers_result_id') }}"
+        data_tests:
+          - not_null
+      - name: survey_id
+        description: "{{ doc('answers_survey_id') }}"
+        data_tests:
+          - not_null
+      - name: answer_group
+        description: "{{ doc('answers_answer_group') }}"
+        data_tests:
+          - not_null
+      - name: column_name
+        description: "{{ doc('answers_column_key') }}"
+      - name: column_value
+        description: "{{ doc('answers_value') }}"
+      - name: column_value_locales
+        description: "{{ doc('answers_value_locales') }}"
+      - name: position
+        description: "{{ doc('answers_position') }}"
+        data_tests:
+          - not_null
+      - name: load_id
+        description: "{{ doc('dlt_load_id') }}"

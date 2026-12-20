@@ -1,0 +1,39 @@
+# Production overrides
+# Runs on EC2, databases are on RDS.
+# Images are pre-built and pulled from ECR.
+# The built process and push to ECR are handled by `deploy.sh`, which runs as part of a GitHub action.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+x-prod-env:
+  # Add references to all AWS secrets that Dagster needs to access. The secrets
+  # are pulled during deployment and set in the container. The Dagster metedata
+  # database and the destiantion database are in the same RDS instance, and
+  # Dagster is using the same service account for those resources
+  &prod-env
+  AWS_REGION: eu-west-2
+  DATA_EXPORT_BUCKET: ${DATA_EXPORT_BUCKET:?Set DATA_EXPORT_BUCKET}
+  DAGSTER_SECRET_NAME: ${DAGSTER_SECRET_NAME:?Set DAGSTER_SECRET_NAME}
+  DEST_SECRET_NAME: ${DEST_SECRET_NAME:?Set DEST_SECRET_NAME}
+  SRC_SURVEY_PLATFORM_SECRET_NAME: ${SRC_SURVEY_PLATFORM_SECRET_NAME:?Set SRC_SURVEY_PLATFORM_SECRET_NAME}
+  DAGSTER_COMPUTE_LOGS_BUCKET: ${DAGSTER_COMPUTE_LOGS_BUCKET:?Set DAGSTER_COMPUTE_LOGS_BUCKET}
+  DAGSTER_UI_BASE_URL: ${DAGSTER_UI_BASE_URL:?Set DAGSTER_UI_BASE_URL}
+
+services:
+  dagster-webserver:
+    image: ${ECR_URI}:${TAG}
+    environment:
+      <<: *prod-env
+
+  dagster-daemon:
+    image: ${ECR_URI}:${TAG}
+    environment:
+      <<: *prod-env
+
+  dagster-user-code:
+    image: ${ECR_USER_CODE_URI}:${TAG}
+    environment:
+      <<: *prod-env
+      APP_SECRET_NAME: ${APP_SECRET_NAME:?Set APP_SECRET_NAME}

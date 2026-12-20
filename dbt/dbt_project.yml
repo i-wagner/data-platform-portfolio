@@ -1,0 +1,64 @@
+name: 'survey_platform'
+version: '1.0.0'
+config-version: 2
+
+# Ensures developers remain synchronized on the same version of dbt for local development
+# Additionally, it's recommended to fix a minor (second number) as upper bound,
+# as the third one refers to bug fixes. Check for latest stable dbt version in
+# https://docs.getdbt.com/docs/dbt-versions/core
+require-dbt-version: ['>=1.11.1', '<1.12.0']
+
+profile: 'survey_platform'
+
+# These configurations specify where dbt should look for different types of files.
+# The `model-paths` config, for example, states that models in this project can be
+# found in the "models/" directory. You probably won't need to change these!
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"  # directory that will store target files
+clean-targets:         # directories to be removed by `dbt clean`
+  - "target"
+  - "dbt_packages"
+
+# This allows us to store the test results in the data warehouse and query them directly
+data_tests:
+  +store_failures: true
+
+models:
+  survey_platform:
+    # Default schema in case schema is accidentally missed in a future subfolder
+    # definition. Additionally fixing materialization to table
+    +schema: undefined
+    +materialized: table
+    # Config indicated by + and applies to all files under models/base/ etc.
+    base:
+      +schema: base
+      +materialized: table
+      +tags: [base]
+    interim:
+      +schema: interim
+      +materialized: table
+      +tags: [interim]
+    analytics:
+      +schema: analytics
+      +materialized: table
+      +tags: [analytics]
+    research:
+      +schema: research
+      +materialized: table
+      +tags: [research]
+
+on-run-start:
+  # Pre-hook: create an index on the `_dlt_load_id` column in the raw `answers`
+  # table to speed speed scans of downstream models. Using a BRIN index because
+  # `_dlt_load_id` is append-ordered, because it's values correlate with the
+  # physical location within the table (`_dlt_load_id` mostly increases), and
+  # because of the index' low storage requirements compared to a B-tree
+  #
+  # Note though that this might degrade upon MERGEs, which destroy this order
+  - "{% if target.name == 'prod' %}CREATE INDEX IF NOT EXISTS answers_dlt_load_id_idx ON {{ source('raw_survey_platform', 'answers') }} (_dlt_load_id){% endif %}"

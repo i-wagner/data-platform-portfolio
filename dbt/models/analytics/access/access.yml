@@ -1,0 +1,58 @@
+models:
+  - name: fct_survey_user_access
+    description: >
+      Fact table containing all surveys and their respective access
+      grants, i.e., which users and roles can access them.
+
+      Grain is: one row per grant.
+
+      If a user has multiple grants on a survey (e.g., role grant and user
+      grant) their grant will only appear once in the table, i.e., this table
+      describes IF a user has access to survey, and not the access path.
+
+      NOTE that this modell will exclude all surveys that are access controlled,
+      but whose grants can't be resolved to an active user (e.g., a survey that
+      could only be accessed by one application user, but the account of this is
+      user is deactivated). In the DWH, those surveys will only be accessible
+      by admins (who can access everything).
+
+      Consumers MUST determine open access from `grantee_type IS NULL`, never
+      from `user_id IS NULL`. Both indicate a NULL user, but only `grantee_type`
+      distinguishes "no access control upstream" from "access-controlled with no
+      resolvable grantee".
+
+      This table is NOT a full description of all surveys (see note above), but
+      mirrors the survey permission structure from survey application.
+    columns:
+      - name: survey_user_folder_id
+        description: >
+          Surrogate key.
+        data_tests:
+          - not_null
+          - unique
+      - name: folder_id
+        description: >
+          Unique identifier of the folder a survey is stored in survey application.
+      - name: folder_name
+        description: "{{ doc('folders_name') }}"
+      - name: survey_id
+        description: >
+          Unique identifier of the survey.
+      - name: survey_name
+        description: "{{ doc('surveys_name') }}"
+      - name: grantee_type
+        description: "{{ doc('permissions_grantee_type') }}"
+      - name: role_name
+        description: >
+          Name of the role that is granted access to a survey. NULL for surveys
+          without role grants.
+      - name: user_id
+        description: >
+          Unique identifier of the user that was granted survey access. NULL for
+          surveys without access control, i.e., that can be accessed by any
+          application user.
+      - name: user_email
+        description: >
+          Email address of the user that was granted survey access. NULL for
+          surveys without access control, i.e., that can be accessed by any
+          application user.

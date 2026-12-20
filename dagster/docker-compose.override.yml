@@ -1,0 +1,94 @@
+# Dev overrides
+# Automatically merged with base image.
+
+services:
+  dagster-base:
+    build:
+      context: ..
+      dockerfile: dagster/base.Dockerfile
+    image: dagster-base
+
+  dagster-webserver:
+    build:
+      context: ..
+      dockerfile: dagster/dagster.Dockerfile
+    env_file: .env
+    volumes:
+      - ./dagster.dev.yaml:/opt/dagster/dagster_home/dagster.yaml:ro
+      - dagster_compute_logs:/opt/dagster/dagster_home/compute_logs
+    networks:
+      - dagster_network
+
+  dagster-daemon:
+    build:
+      context: ..
+      dockerfile: dagster/dagster.Dockerfile
+    env_file: .env
+    volumes:
+      - ./dagster.dev.yaml:/opt/dagster/dagster_home/dagster.yaml:ro
+      - dagster_compute_logs:/opt/dagster/dagster_home/compute_logs
+    networks:
+      - dagster_network
+
+  dagster-user-code:
+    image: dagster-user-code-image
+    build:
+      context: ..  # Repo root
+      dockerfile: dagster/survey_platform/survey_platform.Dockerfile
+    volumes:
+      - ./survey_platform/src:/opt/dagster/app/src  # Mount the local `src` to allow for hot reloading
+      - ../dbt:/opt/dbt # hot-reload models like src/
+      - dagster_compute_logs:/opt/dagster/dagster_home/compute_logs  # Runs execute here; webserver reads the files back
+      - ~/.aws:/root/.aws  # Allows local AWS SSO login to propagate into the Docker container
+    environment:
+      AWS_PROFILE: ${AWS_PROFILE:-portfolio-example}
+    ports:
+      # Loopback only: debugpy's DAP has no auth and allows arbitrary code
+      # execution, and this container holds .env. Do not drop the 127.0.0.1.,
+      # otherwise docker will interpolate the wildcard 0.0.0.0.
+      - "127.0.0.1:5678:5678"
+    command:
+      - sh
+      - -c
+      - |
+        uv pip install --system debugpy &&
+        # Allow Docker to listen on all of the container's interfaces. Listening
+        # on the loopback (127.0.0.1 ) would only allow processess in the same
+        # container to attach to the port. But the debuger is running outside the
+        # container
+        python -m debugpy --listen 0.0.0.0:5678 \
+          -m dagster code-server start \
+          -h 0.0.0.0 -p 4000 \
+          -m survey_platform.definitions
+    env_file: .env
+    networks:
+      - dagster_network
+
+  dagster-postgres:
+    container_name: dagster-postgres
+    image: postgres:15-alpine
+    volumes:
+      - pg_dagster_data:/var/lib/postgresql/data
+    ports:
+      - "${DAGSTER_PG_PORT}:5432"
+    environment:
+      POSTGRES_DB: ${DAGSTER_PG_DB}
+      POSTGRES_USER: ${DAGSTER_PG_USER}
+      POSTGRES_PASSWORD: ${DAGSTER_PG_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DAGSTER_PG_USER} -d ${DAGSTER_PG_DB}"]
+      interval: 10s
+      timeout: 8s
+      retries: 5
+      start_period: 30s
+    networks:
+      - dagster_network
+
+volumes:
+  pg_dagster_data:
+  dagster_compute_logs:
+
+networks:
+  dagster_network:
+    driver: bridge
+    name: dagster_network

@@ -1,0 +1,306 @@
+sources:
+  - name: raw_survey_platform
+    database: "{{ target.dbname }}"
+    schema: raw_survey_platform
+    config:
+      freshness:
+        warn_after: {count: 24, period: hour}
+        error_after: {count: 48, period: hour}
+      loaded_at_field: "to_timestamp(_dlt_load_id::double precision)"
+    tables:
+      - name: folders
+        description: "{{ doc('folders') }}"
+        columns:
+          - name: id
+            description: >
+              Primary key.
+            data_tests:
+              - unique
+              - not_null
+          - name: name
+            description: "{{ doc('folders_name') }}"
+          - name: created_at
+            description: >
+              Timestamp for when the folder was created.
+          - name: updated_at
+            description: >
+              Timestamp for when the folder was last updated.
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+
+      - name: permissions
+        description: "{{ doc('permissions') }}"
+        columns:
+          - name: id
+            description: >
+              Primary key.
+            data_tests:
+              - unique
+              - not_null
+          - name: resource_type
+            description: "{{ doc('permissions_resource_type') }}"
+          - name: resource_id
+            description: "{{ doc('permissions_resource_id') }}"
+          - name: grantee_type
+            description: "{{ doc('permissions_grantee_type') }}"
+          - name: grantee_id
+            description: "{{ doc('permissions_grantee_id') }}"
+          - name: created_at
+            description: >
+              Timestamp for when the permission was created.
+          - name: updated_at
+            description: >
+              Timestamp for when the permission was last updated.
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+
+      - name: roles
+        description: "{{ doc('roles') }}"
+        columns:
+          - name: id
+            description: >
+              Primary key.
+            data_tests:
+              - unique
+              - not_null
+          - name: name
+            description: "{{ doc('roles_name') }}"
+          - name: description
+            description: >
+              (Optional) Description of the role.
+          - name: created_at
+            description: >
+              Timestamp for when the permission was created.
+          - name: updated_at
+            description: >
+              Timestamp for when the permission was last updated.
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+
+      - name: surveys
+        description: "{{ doc('surveys') }}"
+        columns:
+          - name: id
+            description: >
+              Primary key.
+            data_tests:
+              - unique
+              - not_null
+          - name: countries
+            description: "{{ doc('surveys_countries') }}"
+          - name: clients
+            description: >
+              Array with all clients for whom a survey was ran.
+
+              NOTE that this column is not mandatory when creating a survey in
+              survey application, meaning, an empty array just means that a user did not
+              provide this information during survey creation.
+          - name: data
+            description: >
+              JSON blob with survey schema, describing survey metadata (which
+              pages it contained, question types, etc.).
+
+              The blob stores a top-level key `pages` that points to an array
+              with survey pages. Each survey can have multiple pages.
+
+              Survey pages can store a key `elements` that points to all questions
+              on this particular page. Each page can have multiple questions.
+
+              NOTE that `elements` contains all visible and invisible elements on
+              a page, i.e., it also includes things like attention checks that
+              are not presented as visible questions to survey respondents.
+          - name: metrics
+            description: >
+              JSON blob with metrics researchers tracked while the survey was
+              running.
+
+              NOTE that this column is not mandatory when creating a survey in
+              survey application, meaning, an empty array just means that a user did not
+              provide this information during survey creation.
+          - name: name
+            description: "{{ doc('surveys_name') }}"
+          - name: description
+            description: "{{ doc('surveys_description') }}"
+          - name: created_at
+            description: >
+              Timestamp for when the survey was created.
+          - name: updated_at
+            description: >
+              Timestamp for when the survey was last updated.
+          - name: folder_id
+            description: "{{ doc('surveys_folder_id') }}"
+          - name: param_validation
+            description: >
+              Which method was used to validate survey respondents (i.e., are
+              they valid and unique). Value depends on the provider that was
+              used for data collection.
+
+              Panel validation: participants must provide a valid panel
+              reference in the URL, and respondent identifiers must be unique.
+
+              Standard: participants must provide a respondent identifier in
+              the URL, and respondent identifiers must be unique.
+
+              None: when data was collected through another method (e.g. an
+              email mailing list) and will not be using participant IDs in your
+              URL. Checks that all participants enter the survey with a unique
+              qrid (see the `results` table for variable descriptions).
+          - name: status
+            description: "{{ doc('surveys_status') }}"
+          - name: target
+            description: >
+              Target N for a survey.
+
+              NOTE that this column is not mandatory when creating a survey in
+              survey application, meaning, a value of zero just means that a user did not
+              provide this information during survey creation.
+          - name: hash_salt
+            description: >
+              Random value that was added to IP addresses before hashing.
+          - name: block_duplicate_ips
+            description: >
+              Boolean for whether duplicate IP addresses were blocked for a
+              survey.
+          - name: repeatable
+            description: >
+              Boolean for whether the same respondent could complete a survey
+              multiple times.
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+          - name: deleted_at
+            description: >
+              Timestamp for soft deletes.
+          - name: user_id
+            description: >
+              Foreign key to the application user who created a survey.
+          - name: data_updated_at
+            description: >
+              Timestamp for when the survey schema was last updated.
+          - name: notification_email
+            description: >
+              Email of person who should be notified upon new survey responses.
+
+              NOTE that this column is not mandatory when creating a survey in
+              survey application, meaning, a value of zero just means that a user did not
+              provide this information during survey creation.
+
+      - name: user_roles
+        description: >
+          Join table that links application users to their respective roles. Has
+          no primary key.
+        columns:
+          - name: user_id
+            description: "{{ doc('user_roles_user_id') }}"
+          - name: role_id
+            description: "{{ doc('user_roles_role_id') }}"
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+
+      - name: users
+        description: "{{ doc('users') }}"
+        columns:
+          - name: id
+            description: >
+              Primary key.
+            data_tests:
+              - unique
+              - not_null
+          - name: email
+            description: "{{ doc('users_email') }}"
+          - name: status
+            description: "{{ doc('users_status') }}"
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+
+      - name: results
+        description: >
+          This table contains survey responses from individual respondents. This
+          table is a compressed version of the `answers` source table, i.e., `results`
+          stores the actual response data in a `data` and `metadata` JSON, while
+          `answers` contains the flattened versions of those fields.
+
+          Grain is: one row per survey response.
+        columns:
+          - name: id
+            description: >
+              Primary key. UUID generated by Postgres' `gen_random_uuid()` function.
+              Uniquely identifies rows in the table.
+            data_tests:
+              - unique
+              - not_null
+          - name: qrid
+            description: "{{ doc('results_qrid') }}"
+          - name: survey_id
+            description: "{{ doc('results_survey_id') }}"
+          - name: external_survey_id
+            description: "{{ doc('results_external_survey_id') }}"
+          - name: external_supplier_id
+            description: "{{ doc('results_external_supplier_id') }}"
+          - name: external_response_id
+            description: "{{ doc('results_external_response_id') }}"
+          - name: external_respondent_id
+            description: "{{ doc('results_external_respondent_id') }}"
+          - name: status
+            description: "{{ doc('results_status') }}"
+          - name: data
+            description: "{{ doc('results_data') }}"
+          - name: metrics
+            description: "{{ doc('results_metrics') }}"
+          - name: metadata
+            description: "{{ doc('results_metadata') }}"
+          - name: created_at
+            description: >
+              Timestamp for when the result was created.
+          - name: updated_at
+            description: >
+              Timestamp for when the result was last updated.
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+
+      - name: answers
+        description: "{{ doc('answers') }}"
+        columns:
+          - name: id
+            description: "{{ doc('answers_id') }}"
+            data_tests:
+              - unique
+              - not_null
+          - name: result_id
+            description: "{{ doc('answers_result_id') }}"
+            data_tests:
+              - not_null
+          - name: survey_id
+            description: "{{ doc('answers_survey_id') }}"
+            data_tests:
+              - not_null
+          - name: answer_group
+            description: "{{ doc('answers_answer_group') }}"
+            data_tests:
+              - not_null
+          - name: column_key
+            description: "{{ doc('answers_column_key') }}"
+          - name: value
+            description: "{{ doc('answers_value') }}"
+          - name: value_locales
+            description: "{{ doc('answers_value_locales') }}"
+          - name: position
+            description: "{{ doc('answers_position') }}"
+            data_tests:
+              - not_null
+          - name: serializer_version
+            description: >
+              Version of the serializer, used to flatten the corresponding
+              entry in `results` into a series of answers.
+          - name: processed_at
+            description: >
+              The parent results `updated_at` at the time of flattening. Used
+              for staleness detection in the app
+          - name: created_at
+            description: >
+              Timestamp for when the answer was created.
+          - name: updated_at
+            description: >
+              Timestamp for when the answer was last updated.
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+

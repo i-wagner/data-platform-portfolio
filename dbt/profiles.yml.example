@@ -1,0 +1,12 @@
+survey_platform: # Profile name (matches dbt_project.yml)
+  target: dev # Default target to use
+  outputs:
+    dev: # Development environment target
+      dbname: dev_<your_username> # dbt will materialze models into this database; DON'T USE THE PROD DATABASE, BUT A DEV ENVIRONMENT
+      host: <postgres_host>
+      pass: <password_of_your_postgres_account>
+      port: <postgres_port>
+      schema: DEV # Get's overwritten by `generate_schema_name` macro
+      threads: 4
+      type: postgres
+      user: <username_of_your_postgres_account>

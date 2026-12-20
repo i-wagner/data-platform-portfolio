@@ -1,0 +1,200 @@
+name: CI
+
+on:
+  pull_request:
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      cdk: ${{ steps.filter.outputs.cdk }}
+      dagster: ${{ steps.filter.outputs.dagster }}
+      dbt: ${{ steps.filter.outputs.dbt }}
+    steps:
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            cdk:
+              - 'infra/cdk/**'
+              - '.github/workflows/**'
+            dagster:
+              - 'dagster/**'
+              - 'demo/**'
+              # The Dagster tests parse the dbt project, so dbt changes can
+              # break them
+              - 'dbt/**'
+              - '.github/workflows/**'
+            dbt:
+              - 'dbt/**'
+              - '.github/workflows/**'
+
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      # Fails the job and print proposed changes
+      - name: Format check
+        run: uvx ruff@$(cat .ruff-version) format --check --diff .
+
+      - name: Lint
+        run: uvx ruff@$(cat .ruff-version) check .
+
+  cdk:
+    needs: changes
+    if: needs.changes.outputs.cdk == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: infra/cdk
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: infra/cdk/uv.lock
+
+      - name: Install Python dependencies
+        run: uv sync --locked
+
+      - name: Tests
+        run: uv run pytest
+
+      - name: Synth
+        run: uv run cdk synth -c env=portfolio-example
+
+  dagster:
+    needs: changes
+    if: needs.changes.outputs.dagster == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: dagster/survey_platform
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: dagster/survey_platform/uv.lock
+
+      - name: Install Python dependencies
+        run: uv sync --locked
+
+      - name: Install dbt dependencies
+        env:
+          DBT_PROFILES_DIR: ../../dbt/profiles
+          DBT_TARGET: build
+        run: uv run dbt deps --project-dir ../../dbt
+
+      - name: Parse dbt project
+        env:
+          DBT_PROFILES_DIR: ../../dbt/profiles
+          DBT_TARGET: build
+        run: uv run dbt parse --project-dir ../../dbt
+
+      - name: Test
+        run: uv run pytest
+
+      - name: Check Dagster definitions with demo configuration
+        run: uv run --env-file ../../demo/demo.env dg check defs
+
+  demo:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            dagster/survey_platform/uv.lock
+            dbt/uv.lock
+
+      - name: Install Dagster dependencies
+        run: uv sync --locked --project dagster/survey_platform
+
+      - name: Install dbt dependencies
+        run: uv sync --locked --project dbt
+
+      - name: Start synthetic source and warehouse
+        run: docker compose -f demo/compose.yaml up --detach --wait
+
+      - name: Run dlt ingestion and check the users column allowlist
+        working-directory: dagster/survey_platform
+        run: uv run --env-file ../../demo/demo.env python ../../demo/run_ingestion.py
+
+      - name: Install dbt packages
+        working-directory: dbt
+        env:
+          DBT_PROFILES_DIR: profiles
+        run: uv run --env-file ../demo/demo.env dbt deps
+
+      - name: Build and test dbt models
+        working-directory: dbt
+        env:
+          DBT_PROFILES_DIR: profiles
+        run: uv run --env-file ../demo/demo.env dbt build --target demo
+
+      - name: Build runtime survey tables
+        working-directory: dbt
+        env:
+          DBT_PROFILES_DIR: profiles
+        run: uv run --env-file ../demo/demo.env dbt run-operation build_surveys --target demo
+
+  # We are deliberately skipping the dbt test suite:
+  # to run `dbt test`, dbt needs access to a database with the models. The
+  # data warehouse sits inside a VPC, and the GitHub runner can't reach it.
+  #
+  # `dbt test` is still executed as part of the scheduled `dbt build` run,
+  # so at least we get runtime information about failed tests.
+  dbt:
+    needs: changes
+    if: needs.changes.outputs.dbt == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: dbt/uv.lock
+
+      - name: Install Python dependencies
+        run: uv sync --locked
+
+      - name: Install dbt dependencies
+        env:
+          DBT_PROFILES_DIR: profiles
+          DBT_TARGET: build
+        run: uv run dbt deps
+
+      - name: Parse dbt project
+        env:
+          DBT_PROFILES_DIR: profiles
+          DBT_TARGET: build
+        run: uv run dbt parse

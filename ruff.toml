@@ -1,0 +1,28 @@
+target-version = "py313"
+
+extend-exclude = [
+    "infra/cdk/cdk.out",
+    "dbt/target",
+    "dbt/dbt_packages",
+]
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "D",   # pydocstyle (PEP 257)
+    "UP",  # pyupgrade (PEP 585/604 etc.)
+    "I",   # isort (PEP 8 import ordering)
+    "F",   # pyflakes (general correctness)
+]
+extend-ignore = ["D100", "D104", "D107", "E501"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.isort]
+combine-as-imports = true
+
+[lint.per-file-ignores]
+# TODO: backfill docstrings in the LimeSurvey migration scripts
+"migrations/**" = ["D101", "D102", "D103"]

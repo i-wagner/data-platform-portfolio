@@ -1,0 +1,47 @@
+models:
+  - name: survey_table_catalogue
+    description: >
+      Catalogue of all survey table that are built based on the `answers` table.
+      Tables are stored in the `research` schema, and are generated programmatically
+      via the `build_survey_tablers` macro, not by dbt.
+
+      Survey tables constitute the researcher-facing data layer, i.e., researchers
+      connect to it to access survey data. This table is used to catalogue IDs
+      and some metadata of surveys researchers can access.
+
+      NOTE that building views instead of tables is cheaper, at the expense of
+      making data retrieval more expensive, i.e., a researchers query that fetches
+      survey data will take a while when it is shot against a view vs. a table.
+      Choosing tables to improve the user experience.
+    columns:
+      - name: survey_id
+        description: >
+          Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: survey_name
+        description: '{{ doc("survey_platform_survey_name") }}'
+      - name: table_name
+        description: >
+          Name under which a table for this survey will be generated. Uses the
+          same `survey_id` as in app, with an additional `survey_` prefix.
+        data_tests:
+          - unique
+          - not_null
+      - name: n_columns
+        description: >
+          Number of columns in this survey.
+      - name: exceeds_column_limit
+        description: >
+          Boolean whether this survey exceeds Postgres' column limit of 1_600.
+      - name: is_buildable
+        description: >
+           False when the survey has no view. The macro skips these.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [true]
+              config:
+                severity: warn
+

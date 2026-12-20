@@ -1,0 +1,57 @@
+# Base service definitions
+# Shared between dev and prod.
+#
+# Usage:
+# Dev:  docker compose up --build  (auto-merges docker-compose.override.yml)
+# Prod: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+services:
+  dagster-webserver:
+    container_name: dagster-webserver
+    restart: unless-stopped
+    entrypoint:
+      - /entrypoint.sh
+      - dagster-webserver
+      - -h
+      - "0.0.0.0"
+      - -p
+      - "3000"
+      - -w
+      - workspace.yml
+    ports:
+      - "3000:3000"
+    depends_on:
+      dagster-user-code:
+        condition: service_healthy
+
+  dagster-daemon:
+    container_name: dagster-daemon
+    restart: unless-stopped
+    entrypoint:
+      - /entrypoint.sh
+      - dagster-daemon
+      - run
+      - -w
+      - workspace.yml
+    depends_on:
+      dagster-user-code:
+        condition: service_healthy
+
+  dagster-user-code:
+    container_name: dagster-user-code
+    restart: unless-stopped
+    command:
+      - dagster
+      - code-server
+      - start
+      - -h
+      - "0.0.0.0"
+      - -p
+      - "4000"
+      - -m
+      - survey_platform.definitions
+    healthcheck:
+      test: ["CMD", "dagster", "api", "grpc-health-check", "-p", "4000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

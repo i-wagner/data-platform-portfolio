@@ -1,0 +1,10 @@
+type: dagster_dlt.DltLoadCollectionComponent
+
+attributes:
+  loads:
+    - source: .loads.survey_platform_source
+      pipeline: .loads.pipeline
+      translation:
+        group_name: ingestion
+        tags:
+          layer: raw

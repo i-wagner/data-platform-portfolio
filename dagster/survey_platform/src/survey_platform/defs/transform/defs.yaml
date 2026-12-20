@@ -1,0 +1,11 @@
+type: dagster_dbt.DbtProjectComponent
+
+template_vars_module: .template_vars
+
+attributes:
+  project:
+    project_dir: "{{ context.project_root }}/../../dbt"
+    profiles_dir: "{{ context.project_root }}/../../dbt/profiles"
+  translation:
+    group_name: "{{ node.fqn[1] }}_{{ node.fqn[2] }}"
+    automation_condition: "{{ automation_condition.on_cron(daily_cron) }}"

@@ -1,0 +1,30 @@
+survey_platform:
+  target: "{{ env_var('DBT_TARGET', 'prod') }}"
+  outputs:
+    prod:
+      dbname: "{{ env_var('DESTINATION__POSTGRES__CREDENTIALS__DATABASE') }}"
+      host: "{{ env_var('DESTINATION__POSTGRES__CREDENTIALS__HOST') }}"
+      pass: "{{ env_var('DESTINATION__POSTGRES__CREDENTIALS__PASSWORD') }}"
+      port: "{{ env_var('DESTINATION__POSTGRES__CREDENTIALS__PORT') | int }}"
+      schema: undefined
+      threads: 4
+      type: postgres
+      user: "{{ env_var('DESTINATION__POSTGRES__CREDENTIALS__USERNAME') }}"
+    demo:
+      dbname: "{{ env_var('DESTINATION__POSTGRES__CREDENTIALS__DATABASE') }}"
+      host: "{{ env_var('DESTINATION__POSTGRES__CREDENTIALS__HOST') }}"
+      pass: "{{ env_var('DESTINATION__POSTGRES__CREDENTIALS__PASSWORD') }}"
+      port: "{{ env_var('DESTINATION__POSTGRES__CREDENTIALS__PORT') | int }}"
+      schema: undefined
+      threads: 2
+      type: postgres
+      user: "{{ env_var('DESTINATION__POSTGRES__CREDENTIALS__USERNAME') }}"
+    build:                      # parse-time only, never connects
+      type: postgres
+      host: unused
+      port: 5432
+      user: unused
+      pass: unused
+      dbname: survey_platform
+      schema: undefined
+      threads: 1

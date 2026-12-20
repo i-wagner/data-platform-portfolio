@@ -1,0 +1,13 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "sts:AssumeRole",
+    "Resource": [
+      "arn:aws:iam::<AWS_ACCOUNT_ID>:role/cdk-hnb659fds-deploy-role-<AWS_ACCOUNT_ID>-eu-west-2",
+      "arn:aws:iam::<AWS_ACCOUNT_ID>:role/cdk-hnb659fds-file-publishing-role-<AWS_ACCOUNT_ID>-eu-west-2",
+      "arn:aws:iam::<AWS_ACCOUNT_ID>:role/cdk-hnb659fds-image-publishing-role-<AWS_ACCOUNT_ID>-eu-west-2",
+      "arn:aws:iam::<AWS_ACCOUNT_ID>:role/cdk-hnb659fds-lookup-role-<AWS_ACCOUNT_ID>-eu-west-2"
+    ]
+  }]
+}

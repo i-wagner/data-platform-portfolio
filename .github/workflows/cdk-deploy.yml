@@ -1,0 +1,48 @@
+name: CDK deployment
+
+on:
+  workflow_dispatch:
+
+# Serialise runs that share a `group` string: avoids running multiple deploys at
+# the same time, which could collide. Queue runs instead of killing them,
+# otherwise an in-progress deplyment will get stuck in Cloudformation, requiring
+# some manual steps to clear it.
+concurrency:
+  group: cdk-deploy-portfolio-example
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: infra/cdk
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    # For OIDC web tokens, used to authenicate GitHub on AWS
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: infra/cdk/uv.lock
+
+      - name: Install Python dependencies
+        run: uv sync --locked
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-west-2
+
+      - name: Deploy
+        run: |
+          uv run cdk deploy InfraStack \
+            -c env=portfolio-example \
+            --require-approval never \
+            --progress events

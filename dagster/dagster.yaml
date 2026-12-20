@@ -1,0 +1,45 @@
+# Configures how job and asset history is persisted
+storage:
+  postgres:
+    postgres_db:
+      hostname:
+        env: DAGSTER_PG_HOST
+      port:
+        env: DAGSTER_PG_PORT
+      username:
+        env: DAGSTER_PG_USER
+      password:
+        env: DAGSTER_PG_PASSWORD
+      db_name:
+        env: DAGSTER_PG_DB
+
+# Sets prioritization rules and concurrency limits for runs
+run_coordinator:
+  module: dagster.core.run_coordinator
+  class: QueuedRunCoordinator
+  config:
+    max_concurrent_runs: 5
+
+# Determines where runs are executed
+run_launcher:
+  module: dagster.core.launcher
+  class: DefaultRunLauncher
+
+# Controls the capture and persistence of stdout and stderr logs
+compute_logs:
+  module: dagster_aws.s3.compute_log_manager
+  class: S3ComputeLogManager
+  config:
+    bucket:
+      env: DAGSTER_COMPUTE_LOGS_BUCKET
+    local_dir: /tmp/dagster/compute_logs
+    prefix: "compute-logs/"
+    upload_interval: 30
+
+# Controls whether Dagster collects anonymized usage statistics
+telemetry:
+  enabled: false
+
+# Controls whether Dagster displays the new-user experience (NUX) to the first user who connects to this Dagster instance
+nux:
+  enabled: false

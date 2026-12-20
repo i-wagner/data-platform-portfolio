@@ -1,0 +1,206 @@
+models:
+  - name: survey_metrics
+    description: >
+      This table contains an overview of the number of questions per survey.
+
+      Grain is: one row per survey
+    columns:
+      - name: survey_id
+        description: >
+          Primary key.
+        data_tests:
+          - not_null
+          - unique
+      - name: n_questions_total
+        description: '{{ doc("survey_platform_n_questions_total") }}'
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+
+  - name: survey_question_counts
+    description: >
+      This table contains an overview of the number of questions per survey and
+      question type.
+
+      NOTE that a special rule is applied when calculating the number of questions
+      for the following question types: multiple-numeric-input, matrix, multipletext.
+
+      Each of those question types can be split into multiple subsections, e.g.,
+      matrix questions can have multiple rows, each of which needs to be answered
+      by a respondent. To account for this, we are counting each subsection for
+      those three question types separately, instead of just counting the
+      singular question itself (e.g., a matrix question with three rows is
+      counted as three matrix questions, instead of one matrix question).
+
+      NOTE that we are excluding the following question types from the count:
+      `expression`, `html`, `panel`, `image`, `rich-text-display`, `pdfs`.
+      `panel` questions are flattened, so that sub-questions that are nested
+      within `panel` questions are considered
+
+      NOTE that this model only emits surveys with at least one question in them.
+      (Test) Surveys without a schema and/or without questions will not  materialize.
+
+      Grain is: one row per survey and question type in that survey.
+    columns:
+      - name: survey_question_type_id
+        description: >
+          Primary key.
+        data_tests:
+          - not_null
+          - unique
+      - name: survey_id
+        description: >
+          Foreign key.
+      - name: question_type
+        description: '{{ doc("survey_platform_question_type") }}'
+      - name: n_questions
+        description: '{{ doc("survey_platform_n_questions") }}'
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+
+  - name: survey_columns
+    description: >
+      This table contains an overview of all columns that are part of a survey's
+      CSV exports from the survey application. One column maps to one question in the
+      survey. `column_name` is the name of the column, as it appears in the
+      exported CSV.
+
+      Grain is: one row per survey column.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - survey_id
+              - view_column_name
+    columns:
+      - name: survey_column_id
+        description: >
+          Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: survey_id
+        description: '{{ doc("answers_survey_id") }}'
+        data_tests:
+          - not_null
+      - name: column_name
+        description: '{{ doc("answers_column_key") }}'
+        data_tests:
+          - not_null
+      - name: view_column_name
+        description: >
+          The normalised, deduplicated identifier as used in the survey's view.
+          Postgres has special limitations on field names, hence the
+          normalisation.
+        data_tests:
+          - not_null
+          - dbt_utils.not_empty_string
+      - name: answer_group
+        description: '{{ doc("answers_answer_group") }}'
+      - name: position
+        description: '{{ doc("answers_position") }}'
+
+unit_tests:
+  - name: test_question_flattening_and_exclusions
+    description: >
+      Test whether recursive flattening of panel questions (panels nested within
+      panels) works, and whether excluded question types are ignored for counting.
+    model: survey_question_counts
+    given:
+      - input: ref('base_survey_platform_surveys')
+        rows:
+          - survey_id: s1
+            survey_schema: >
+              {
+                "pages": [{
+                  "name": "p1",
+                  "elements": [{
+                    "type": "text",
+                    "name": "q1"
+                  }, {
+                    "type": "html",
+                    "name": "intro"
+                  }, {
+                    "type": "matrix",
+                    "name": "q2",
+                    "rows": ["a", "b", "c"]
+                  }, {
+                    "type": "panel",
+                    "name": "grp",
+                    "elements": [{
+                      "type": "text",
+                      "name": "q3"
+                    }, {
+                      "type": "image",
+                      "name": "logo"
+                    }]
+                  }, {
+                    "type": "pdfs",
+                    "name": "q4"
+                  }, {
+                    "type": "rich-text-display",
+                    "name": "q5"
+                  }, {
+                    "type": "expression",
+                    "name": "q6"
+                  }]
+                }]
+              }
+    expect:
+      rows:
+        - {survey_id: s1, question_type: text, n_questions: 2}
+        - {survey_id: s1, question_type: matrix, n_questions: 3}
+
+  - name: test_multisection_question_counting
+    description: >
+      Tests counting logic for multisection question types. The first case
+      tests whether the counting works for each individual question type. The
+      second case tests whether the counting works if a question type appears
+      multiple times per survey
+    model: survey_question_counts
+    given:
+      - input: ref('base_survey_platform_surveys')
+        rows:
+          - survey_id: s_multi
+            survey_schema: >
+              {
+                "pages": [{
+                  "elements": [{
+                    "type": "multiple-numeric-input",
+                    "name": "mni1",
+                    "allocations": ["a1", "a2", "a3", "a4"]
+                  }, {
+                    "type": "matrix",
+                    "name": "mx1",
+                    "rows": ["r1", "r2"]
+                  }, {
+                    "type": "multipletext",
+                    "name": "mt1",
+                    "items": ["i1", "i2", "i3"]
+                  }]
+                }]
+              }
+          - survey_id: s_repeat
+            survey_schema: >
+              {
+                "pages": [{
+                  "elements": [{
+                    "type": "matrix",
+                    "name": "mx1",
+                    "rows": ["r1", "r2", "r3"]
+                  }, {
+                    "type": "matrix",
+                    "name": "mx2",
+                    "rows": ["r1", "r2"]
+                  }]
+                }]
+              }
+    expect:
+      rows:
+        - {survey_id: s_multi, question_type: multiple-numeric-input, n_questions: 4}
+        - {survey_id: s_multi, question_type: matrix, n_questions: 2}
+        - {survey_id: s_multi, question_type: multipletext, n_questions: 3}
+        - {survey_id: s_repeat, question_type: matrix, n_questions: 5}

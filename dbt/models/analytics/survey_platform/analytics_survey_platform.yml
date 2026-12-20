@@ -1,0 +1,83 @@
+models:
+  - name: dim_surveys
+    description: >
+      Dimension table for all surveys that were created on survey application.
+
+      Grain is: one row per survey
+    columns:
+      - name: survey_id
+        description: >
+          Primary key.
+        data_tests:
+          - not_null
+          - unique
+      - name: folder_id
+        description: >
+          Foreign key for folder that houses a survey.
+      - name: survey_name
+        description: '{{ doc("survey_platform_survey_name") }}'
+      - name: survey_description
+        description: '{{ doc("survey_platform_survey_description") }}'
+      - name: survey_countries
+        description: '{{ doc("survey_platform_survey_countries") }}'
+      - name: survey_status
+        description: '{{ doc("survey_platform_survey_status") }}'
+      - name: n_questions_total
+        description: '{{ doc("survey_platform_n_questions_total") }}'
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+
+  - name: fct_survey_question_counts
+    description: >
+      Fact table containing the types of questions included in each survey and the
+      number of questions associated with each question type.
+
+      Grain is one row per survey and question type
+    columns:
+      - name: survey_question_type_id
+        description: >
+          Primary key.
+        data_tests:
+          - not_null
+          - unique
+      - name: survey_id
+        description: >
+          Foreign key.
+      - name: question_type
+        description: '{{ doc("survey_platform_question_type") }}'
+      - name: n_questions
+        description: '{{ doc("survey_platform_n_questions") }}'
+
+  - name: bridge_survey_countries
+    description: >
+      Bridge table that maps the many-to-many relationship between surveys and
+      countries in which surveys were run. A survey can be associated with
+      multiple countries, and a country can be associated with multiple surveys.
+
+      Grain is: one row per survey and country combination
+    columns:
+      - name: survey_country_id
+        description: >
+          Primary key.
+        data_tests:
+          - not_null
+          - unique
+      - name: survey_id
+        description: >
+          Foreign key.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_surveys')
+                field: survey_id
+      - name: country
+        description: >
+          Country associated with the survey.
+
+          NOTE that country information is sparsely populated in the source
+          data, and many surveys do not have country information available.
+          Missing country values are represented using the sentinel value
+          "Not provided".

@@ -1,0 +1,39 @@
+name: survey-platform-demo
+
+services:
+  source:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: survey_source
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - ./source.sql:/docker-entrypoint-initdb.d/001-source.sql:ro
+      - source_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d survey_source"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  warehouse:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: survey_platform
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - warehouse_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d survey_platform"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  source_data:
+  warehouse_data:

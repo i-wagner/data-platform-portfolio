@@ -1,0 +1,49 @@
+# Dev instance config.
+# Bind-mounted over the image's baked-in `dagster.yaml` by docker-compose.override.yml.
+#
+# Identical to `dagster.yaml` except for `compute_logs`: prod ships stdout/stderr to
+# S3, which in dev would require AWS credentials in the container and would write
+# local run output into the shared production bucket. Dev keeps them on a volume.
+storage:
+  postgres:
+    postgres_db:
+      hostname:
+        env: DAGSTER_PG_HOST
+      port:
+        env: DAGSTER_PG_PORT
+      username:
+        env: DAGSTER_PG_USER
+      password:
+        env: DAGSTER_PG_PASSWORD
+      db_name:
+        env: DAGSTER_PG_DB
+
+# Sets prioritization rules and concurrency limits for runs
+run_coordinator:
+  module: dagster.core.run_coordinator
+  class: QueuedRunCoordinator
+  config:
+    max_concurrent_runs: 5
+
+# Determines where runs are executed
+run_launcher:
+  module: dagster.core.launcher
+  class: DefaultRunLauncher
+
+# Controls the capture and persistence of stdout and stderr logs.
+# `base_dir` is a named volume shared with dagster-user-code: runs execute there
+# (DefaultRunLauncher), while the webserver reads the files back to render them,
+# so both containers need the same path pointing at the same storage.
+compute_logs:
+  module: dagster._core.storage.local_compute_log_manager
+  class: LocalComputeLogManager
+  config:
+    base_dir: /opt/dagster/dagster_home/compute_logs
+
+# Controls whether Dagster collects anonymized usage statistics
+telemetry:
+  enabled: false
+
+# Controls whether Dagster displays the new-user experience (NUX) to the first user who connects to this Dagster instance
+nux:
+  enabled: false
