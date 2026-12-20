@@ -3,6 +3,7 @@ from pathlib import Path
 
 import aws_cdk as cdk
 import pytest
+from aws_cdk import aws_ec2 as ec2
 from aws_cdk.assertions import Template
 from stacks.infra_stack import InfraStack
 
@@ -25,36 +26,56 @@ STATEFUL_LOGICAL_IDS = {
 
 @pytest.fixture(scope="module")
 def template() -> Template:
-    """Synthesize InfraStack using the production context."""
+    """Synthesize InfraStack with synthetic network attributes."""
     context = dict(json.loads((CDK_DIR / "cdk.json").read_text())["context"])
-    context.update(json.loads((CDK_DIR / "cdk.context.json").read_text()))
+    env_config = context[ENV_NAME]
+    env_config.update(
+        account="111111111111",
+        vpc_id="vpc-0123456789abcdef0",
+        vpn_egress_ips=["192.0.2.0/24"],
+        jumpbox_sg_id=None,
+        ami_id="ami-0123456789abcdef0",
+        ses_identities=[],
+    )
     # The Lambda assets bundle in Docker; the template doesn't depend on them.
     context["aws:cdk:bundling-stacks"] = []
 
-    env_config = context[ENV_NAME]
     app = cdk.App(context=context)
-    stack = InfraStack(
-        app,
-        "InfraStack",
-        secret_name=env_config["secret_name"],
-        dagster_secret_name=env_config["dagster_secret_name"],
-        vpc_id=env_config["vpc_id"],
-        vpn_egress_ips=env_config.get("vpn_egress_ips"),
-        extra_secrets=env_config.get("extra_secrets"),
-        ses_identities=env_config.get("ses_identities"),
-        ec2_instance_type=env_config.get("ec2_instance_type"),
-        jumpbox_sg_id=env_config.get("jumpbox_sg_id"),
-        docker_version=env_config.get("docker_version"),
-        docker_compose_version=env_config.get("docker_compose_version"),
-        ami_id=env_config.get("ami_id"),
-        rds_allocated_storage=env_config["rds_allocated_storage"],
-        env=cdk.Environment(
-            account=env_config["account"],
-            region=env_config["region"],
-        ),
-    )
 
-    return Template.from_stack(stack)
+    def mock_vpc_lookup(scope, construct_id, **kwargs):
+        return ec2.Vpc.from_vpc_attributes(
+            scope,
+            construct_id,
+            vpc_id=kwargs["vpc_id"],
+            availability_zones=["eu-west-2a", "eu-west-2b"],
+            public_subnet_ids=["subnet-11111111", "subnet-22222222"],
+            private_subnet_ids=["subnet-33333333", "subnet-44444444"],
+            private_subnet_route_table_ids=["rtb-11111111", "rtb-22222222"],
+        )
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(ec2.Vpc, "from_lookup", staticmethod(mock_vpc_lookup))
+        stack = InfraStack(
+            app,
+            "InfraStack",
+            secret_name=env_config["secret_name"],
+            dagster_secret_name=env_config["dagster_secret_name"],
+            vpc_id=env_config["vpc_id"],
+            vpn_egress_ips=env_config.get("vpn_egress_ips"),
+            extra_secrets=env_config.get("extra_secrets"),
+            ses_identities=env_config.get("ses_identities"),
+            ec2_instance_type=env_config.get("ec2_instance_type"),
+            jumpbox_sg_id=env_config.get("jumpbox_sg_id"),
+            docker_version=env_config.get("docker_version"),
+            docker_compose_version=env_config.get("docker_compose_version"),
+            ami_id=env_config.get("ami_id"),
+            rds_allocated_storage=env_config["rds_allocated_storage"],
+            env=cdk.Environment(
+                account=env_config["account"],
+                region=env_config["region"],
+            ),
+        )
+        return Template.from_stack(stack)
 
 
 @pytest.mark.parametrize(("resource_type", "logical_id"), STATEFUL_LOGICAL_IDS.items())

@@ -74,9 +74,6 @@ jobs:
       - name: Tests
         run: uv run pytest
 
-      - name: Synth
-        run: uv run cdk synth -c env=portfolio-example
-
   dagster:
     needs: changes
     if: always() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.dagster == 'true')
