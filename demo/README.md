@@ -26,7 +26,7 @@ To check the ingestion and dbt steps without opening Dagster, run the same
 commands as CI from a second terminal:
 
 ```bash
-uv run --project dagster/survey_platform --env-file demo/demo.env \
+PYTHONPATH=dagster/survey_platform/src uv run --project dagster/survey_platform --env-file demo/demo.env \
   python demo/run_ingestion.py
 DBT_PROFILES_DIR=profiles uv run --project dbt --env-file demo/demo.env \
   dbt build --target demo

@@ -2,7 +2,6 @@ import os
 
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import URL
-
 from survey_platform.defs.ingest.survey_platform.loads import (
     pipeline,
     survey_platform_source,
@@ -10,6 +9,7 @@ from survey_platform.defs.ingest.survey_platform.loads import (
 
 
 def main() -> None:
+    """Ingest the synthetic source and check the users column allowlist."""
     load_info = pipeline.run(survey_platform_source)
     load_info.raise_on_failed_jobs()
 
