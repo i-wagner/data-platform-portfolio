@@ -171,7 +171,12 @@ def survey_platform(
         yield resource
 
 
+# The Arrow normalizer omits this metadata column by default. dbt uses it as
+# the incremental watermark for answers, so keep it on every extracted row.
+dlt.config["normalize.parquet_normalizer.add_dlt_load_id"] = True
+
 survey_platform_source = survey_platform()
+
 pipeline = dlt.pipeline(
     pipeline_name="ingest_survey_platform_raw_incremental",
     destination="postgres",
