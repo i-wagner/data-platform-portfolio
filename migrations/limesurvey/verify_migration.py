@@ -173,9 +173,7 @@ def main() -> int:
         os.environ["DESTINATION__POSTGRES__CREDENTIALS"], pool_pre_ping=True
     )
 
-    report = compare(
-        source, target, tables, args.verbose, source_schema, target_schema
-    )
+    report = compare(source, target, tables, args.verbose, source_schema, target_schema)
     print_report(report)
 
     return 0 if report.ok else 1

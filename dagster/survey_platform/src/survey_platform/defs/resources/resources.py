@@ -5,8 +5,8 @@ from .alerts import SlackAlertResource
 from .dbt_resource import DBT_PROJECT
 from .email_sender_resource import EmailSenderResource
 from .postgres_resource import PostgresResource
-from .survey_platform_resource import SurveyPlatformResource
 from .s3_export_resource import S3ExportResource
+from .survey_platform_resource import SurveyPlatformResource
 
 
 @dg.definitions

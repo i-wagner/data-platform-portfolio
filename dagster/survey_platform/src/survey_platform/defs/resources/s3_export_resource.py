@@ -15,9 +15,7 @@ class S3ExportResource(dg.ConfigurableResource):
 
     def put_csv(self, key: str, table: list[list[str]]) -> str:
         if not key.startswith("exports/") or "null/" in key:
-            raise dg.Failure(
-                f"Refusing to write outside the exports/ prefix: {key!r}"
-            )
+            raise dg.Failure(f"Refusing to write outside the exports/ prefix: {key!r}")
 
         buffer = io.StringIO()
         csv.writer(buffer, lineterminator="\n").writerows(table)
